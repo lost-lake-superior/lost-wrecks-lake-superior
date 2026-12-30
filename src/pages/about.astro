@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { site } from '../site.mjs';
-const draft = true; // set to false once the family has approved these words
+const draft = false; // set to true to show a Draft label while the words are being changed
 const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=about&utm_campaign=about`;
 ---
 <Base title={`About us: ${site.name}`} description="Who we are, how we check these stories, and how to send us a correction.">
