@@ -3,7 +3,7 @@
 // Without scroll animation (older browser, or reduced motion) the whole coast shows at once, with numbers.
 // It is hidden from screen readers: the list below it holds the same stories and links.
 import { whole, toKm, patchKm, onChart } from '../lib/chart';
-import { storyPath, year, label, type Story } from '../lib/stories';
+import { storyPath, byline, label, type Story } from '../lib/stories';
 import { smart } from '../lib/text';
 import { site } from '../site.mjs';
 interface Props { stories: Story[] }
@@ -16,7 +16,7 @@ const numbered = stories.map((story, i) => ({ story, n: i + 1 }));
 const W = 152;
 const placed = numbered.filter(({ story: { data: { map } } }) => map.lat !== null && map.lon !== null).map(({ story, n }) => {
   const { lat, lon, precision } = story.data.map, [x, y] = px(lat!, lon!), r = patchKm[precision] * S;
-  const title = smart(story.data.title), parts = title.match(/^(.*?)\s*(\([^)]*\))?$/)!.slice(1), who = `${smart(story.data.ship).split(',')[0]}, ${year(story)}`, flag = label(story);
+  const title = smart(story.data.title), parts = title.match(/^(.*?)\s*(\([^)]*\))?$/)!.slice(1), who = smart(byline(story).replace(/,.*(, \d{4})$/, '$1')), flag = label(story);
   const near = onChart(lat!, lon!);
   const height = Math.ceil(who.length / 18) * 19 + (near ? Math.ceil(title.length / 13) * 24 : 66) + (flag ? 20 : 0) + 6;
   return { story, n, x, y, r, parts, who, flag, near, height, left: 0, top: 0 };
@@ -68,8 +68,9 @@ const view = [9 * S, -0.5 * S, 27 * S, 36.5 * S].join(' ');
         <path d={c.deep} fill="var(--deep)" fill-rule="evenodd"/>
         <path d={c.contours} class="iso"/>
         <g class="snd">{soundings.map((s) => <text x={s.x} y={s.y}>{s.m}</text>)}</g>
-        {placed.filter((p) => p.near && p.r > 0).map((p) => <circle cx={p.x} cy={p.y} r={p.r} fill="url(#patch)"/>)}
+        {placed.filter((p) => p.near && p.r > 0 && p.story.data.ship).map((p) => <circle cx={p.x} cy={p.y} r={p.r} fill="url(#patch)"/>)}
         <path d={c.land} class="land"/>
+        {placed.filter((p) => p.near && p.r > 0 && !p.story.data.ship).map((p) => <circle cx={p.x} cy={p.y} r={p.r} fill="url(#patch)"/>)}
         <path d={c.road} class="road"/><path d={c.road} class="road in"/>
         {placed.filter((p) => p.near && p.r === 0).map((p) => <circle cx={p.x} cy={p.y} r="6" fill="var(--ink)"/>)}
         <rect class="motel" x={mx - 5} y={my - 5} width="10" height="10"/>

@@ -2,14 +2,14 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import ShoreCrop from '../../components/ShoreCrop.astro';
-import { readable, storyPath, storyUrl, longDate, label, year, type Story } from '../../lib/stories';
+import { readable, storyPath, storyUrl, seriesPath, nextNorth, longDate, label, byline, type Story } from '../../lib/stories';
 import { onChart } from '../../lib/chart';
 import { smart, linksToHtml } from '../../lib/text';
 import { site } from '../../site.mjs';
 
 export async function getStaticPaths() {
   const all = await readable();
-  return all.map((story, i) => ({ params: { slug: story.id }, props: { story, next: all[i + 1] ?? null } }));
+  return Promise.all(all.map(async (story) => ({ params: { slug: story.id }, props: { story, next: await nextNorth(story) } })));
 }
 interface Props { story: Story; next: Story | null }
 const { story, next } = Astro.props;
@@ -19,27 +19,29 @@ const { Content } = await render(story);
 // A title like "Lost with all hands (they weren't)" gets its correction in the chart's warning colour.
 const [, claim, correction] = smart(s.title).match(/^(.*?)(\s*\([^)]*\))?$/)!;
 const count = (n: number | null) => (n === null ? 'Not recorded' : n === 0 ? 'None' : String(n));
+// Rows that don't apply to a story are left out.
 const facts = [
-  ['Ship', `${smart(s.ship)}, ${s.type[0].toLowerCase()}${s.type.slice(1)}`],
-  ['Date', longDate(s.date)],
+  s.ship && ['Ship', smart(s.ship) + (s.type ? `, ${s.type[0].toLowerCase()}${s.type.slice(1)}` : '')],
+  s.date && ['Date', longDate(s.date)],
   ['Place', smart(s.place) + (s.map.precision !== 'exact' && s.map.note ? `. ${smart(s.map.note)}` : '')],
-  ['Aboard', count(s.aboard)],
-  ['Lost', count(s.lost)],
-];
+  s.aboard !== undefined && ['Aboard', count(s.aboard)],
+  s.lost !== undefined && ['Lost', count(s.lost)],
+].filter((x): x is [string, string] => Array.isArray(x));
 const careful = (l: string) => /^(Where sources disagree|Not confirmed)/.test(l);
 const flag = label(story);
 const image = `/social/${story.id}/preview.png`;
 const org = { '@type': 'Organization', name: site.name, url: site.url + '/' };
 const jsonLd = {
-  '@context': 'https://schema.org', '@type': 'Article', headline: s.title, description: s.summary, image: [site.url + image],
+  '@context': 'https://schema.org', '@type': 'Article', headline: s.title, articleSection: s.series, description: s.summary, image: [site.url + image],
   datePublished: s.publish.toISOString().slice(0, 10), author: org, publisher: org, mainEntityOfPage: storyUrl(story), inLanguage: 'en-CA',
 };
 const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=story&utm_campaign=${story.id}`;
 ---
-<Base title={smart(`${s.ship}, ${year(story)}: ${s.title}`)} description={smart(s.summary)} image={image} imageAlt={smart(`${s.title}. ${s.ship}, ${longDate(s.date)}.`)} type="article" published={jsonLd.datePublished} jsonLd={jsonLd}>
+<Base title={smart(s.ship ? `${byline(story)}: ${s.title}` : `${s.title}: ${s.place}`)} description={smart(s.summary)} image={image} imageAlt={smart(`${s.title}. ${byline(story, true)}.`)} type="article" published={jsonLd.datePublished} jsonLd={jsonLd}>
   {s.map.lat !== null && s.map.lon !== null && onChart(s.map.lat, s.map.lon) && <ShoreCrop slot="wide" story={story} />}
   <article>
     {flag && <p class="flag">{flag}</p>}
+    <p class="series"><a href={seriesPath(s.series)}>{s.series}</a></p>
     <h1>{claim}{correction && <span>{correction}</span>}</h1>
     <dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     <div class="story"><Content /></div>
@@ -56,11 +58,11 @@ const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=story&ut
     </section>
 
     <section aria-labelledby="family">
-      <h2 id="family">Was this your family?</h2>
-      <p>Write to us at <a href={`mailto:${site.email}?subject=${encodeURIComponent(s.ship)}`}>{site.email}</a>.</p>
+      <h2 id="family">{s.ship ? 'Was this your family?' : 'Do you know more?'}</h2>
+      <p>Write to us at <a href={`mailto:${site.email}?subject=${encodeURIComponent(s.ship ?? s.title)}`}>{site.email}</a>.</p>
     </section>
   </article>
-  {next && <a class="next" href={storyPath(next)}><span>Next story up the shore</span><b>{smart(next.data.title)}</b><span>{smart(next.data.ship)}, {year(next)}</span></a>}
+  {next && <a class="next" href={storyPath(next)}><span>Next story up the shore</span><b>{smart(next.data.title)}</b><span>{smart(byline(next))}</span></a>}
   {s.motelLine && <p class="motel">Our family runs <a href={motel}>{site.motel.name}</a>, just down the shore.</p>}
 </Base>
 <style is:global>
@@ -71,6 +73,7 @@ const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=story&ut
   .shore .snd text { font: 400 11px Body, Georgia, serif; fill: var(--soft); text-anchor: middle; } .shore .exact { fill: var(--ink); }
 </style>
 <style>
+  .series { margin: 0 0 6px; font-size: 1.125rem; } .series a { display: inline-block; padding: 8px 0; }
   h1 { font-size: clamp(3.1rem, 11vw, 4.5rem); line-height: 1; } h1 span { display: block; color: var(--warn); }
   dl { margin: 24px 0 28px; padding: 14px 0; border-block: 1px solid var(--line); font-size: 1.125rem; line-height: 1.4; }
   dl div { display: grid; grid-template-columns: 5.2rem 1fr; padding: 3px 0; } dt { color: var(--soft); } dd { margin: 0; }

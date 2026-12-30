@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { SERIES } from './series.mjs';
 
 const stories = defineCollection({
   loader: glob({
@@ -11,9 +12,12 @@ const stories = defineCollection({
   schema: z.object({
     slug: z.string().optional(),
     title: z.string(),
-    ship: z.string(),
-    type: z.string(),
-    date: z.coerce.date(),
+    series: z.enum(SERIES as [string, ...string[]]),
+    // Only for stories about a ship.
+    ship: z.string().optional(),
+    type: z.string().optional(),
+    // When it happened. Leave it out if the story isn't about one day.
+    date: z.coerce.date().optional(),
     place: z.string(),
     map: z.object({
       lat: z.number().nullable(),
@@ -22,8 +26,9 @@ const stories = defineCollection({
       note: z.string().optional(),
       source: z.string().optional(), // where the position came from, if it isn't in the story's own sources
     }),
-    aboard: z.number().nullable(),
-    lost: z.number().nullable(),
+    // Leave these out if they don't apply. null means nobody recorded it, and the page says so.
+    aboard: z.number().nullable().optional(),
+    lost: z.number().nullable().optional(),
     summary: z.string(),
     status: z.enum(['draft', 'ready', 'hold']),
     hold_reason: z.string().optional(),

@@ -1,7 +1,7 @@
 ---
 // For posting by hand. Not secret, just unlisted: nothing private belongs here.
 import Base from '../../layouts/Base.astro';
-import { withKit, storyUrl, storyPath, href, label, isLive, year, type Story } from '../../lib/stories';
+import { withKit, storyUrl, storyPath, href, label, byline, listLine, type Story } from '../../lib/stories';
 import { smart, speakingSeconds } from '../../lib/text';
 import { imageNames } from '../../lib/images';
 
@@ -24,15 +24,15 @@ const slides = s.carousel.length + 2;
 const caption = (n: string) => n === 'preview' ? 'Link preview' : n === 'reel-cover' ? 'Reel cover' : `Carousel ${n.split('-')[1]} of ${slides}`;
 const altFor = (n: string) => {
   const i = Number(n.split('-')[1]);
-  if (n === 'preview' || n === 'reel-cover' || i === 1) return smart(`${s.title}. ${s.ship}, ${year(story)}.`);
+  if (n === 'preview' || n === 'reel-cover' || i === 1) return smart(`${s.title}. ${byline(story)}.`);
   return i === slides ? 'Read the full story, with the link.' : smart(s.carousel[i - 2]);
 };
 const flag = label(story);
 ---
-<Base title={smart(`Posting kit: ${s.ship}, ${year(story)}`)} description={smart(`Captions, shot list and images for ${s.ship}.`)} noindex>
+<Base title={smart(`Posting kit: ${s.title}`)} description={smart(`Captions, shot list and images for “${s.title}”.`)} noindex>
   {flag && <p class="flag">{flag}. Post after the story page is live.</p>}
   <h1>{smart(s.title)}</h1>
-  <p class="soft">Posting kit for {smart(s.ship)}, {year(story)}. <a href={storyPath(story)}>Story page</a></p>
+  <p class="soft">Posting kit. {smart(listLine(story))}. <a href={storyPath(story)}>Story page</a></p>
 
   {posts.map((p) => (
     <section>

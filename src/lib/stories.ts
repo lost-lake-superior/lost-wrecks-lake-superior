@@ -1,5 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { basePath, site } from '../site.mjs';
+import { SERIES, seriesSlug } from '../series.mjs';
 
 export type Story = CollectionEntry<'stories'>;
 
@@ -27,4 +28,22 @@ export const withKit = async () => (await getCollection('stories')).filter((s) =
 export const href = (path: string) => basePath + path;
 export const storyPath = (s: Story) => href(`/stories/${s.id}/`);
 export const storyUrl = (s: Story, source?: string) => `${site.url}/stories/${s.id}/${source ? `?utm_source=${source}` : ''}`;
-export const year = (s: Story) => s.data.date.getUTCFullYear();
+export const seriesPath = (name: string) => href(`/series/${seriesSlug(name)}/`);
+
+const when = (s: Story, full: boolean) => (s.data.date ? (full ? longDate(s.data.date) : String(s.data.date.getUTCFullYear())) : null);
+/** "Charles Hebard, 1902" for a ship, "Road trip" or "Neighbours, 1926" for anything else. */
+export const byline = (s: Story, full = false) => [s.data.ship ?? s.data.series, when(s, full)].filter(Boolean).join(', ');
+/** The byline with its series in front, for lists that mix them. */
+export const listLine = (s: Story) => (s.data.ship ? `${s.data.series}: ${byline(s)}` : byline(s));
+
+/** The series that have something to read, in the order set in series.mjs, newest story first in each. */
+export const bySeries = async () => {
+  const all = (await readable()).sort((a, b) => b.data.publish.getTime() - a.data.publish.getTime());
+  return SERIES.map((name) => ({ name, path: seriesPath(name), stories: all.filter((s) => s.data.series === name) })).filter((x) => x.stories.length);
+};
+/** The next story to the north. Stories with no place on the map aren't part of the trip. */
+export const nextNorth = async (s: Story) => {
+  const placed = (await readable()).filter((x) => x.data.map.lat !== null);
+  const i = placed.findIndex((x) => x.id === s.id);
+  return i < 0 ? null : (placed[i + 1] ?? null);
+};

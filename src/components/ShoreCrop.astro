@@ -2,15 +2,15 @@
 import { crop, toKm, patchKm } from '../lib/chart';
 import type { Story } from '../lib/stories';
 interface Props { story: Story }
-const { map, ship } = Astro.props.story.data;
+const { map, ship, title } = Astro.props.story.data;
 const w = 720, h = 250, scale = 46;
 const [x, y] = toKm(map.lat!, map.lon!);
 const c = crop({ cx: x, cy: y, w, h, scale });
 const [px, py] = c.place(map.lat!, map.lon!);
 const r = patchKm[map.precision] * scale;
 const alt = map.precision === 'exact'
-  ? `Map of the water where the ${ship} lies.`
-  : `Map of the shore, with a soft patch of water marking roughly where the ${ship} was wrecked.`;
+  ? ship ? `Map of the water where the ${ship} lies.` : `Map showing where this story happened: ${title}.`
+  : `Map of the shore, with a soft patch marking roughly where ${ship ? `the ${ship} was wrecked` : 'this story happened'}.`;
 ---
 <figure class="shore">
   <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={alt}>
@@ -19,8 +19,10 @@ const alt = map.precision === 'exact'
     <path d={c.deep} fill="var(--deep)" fill-rule="evenodd"/>
     <path d={c.contours} class="iso"/>
     <g class="snd" aria-hidden="true">{c.soundings.filter((s) => Math.hypot(s.x - px, s.y - py) > r).map((s) => <text x={s.x} y={s.y}>{s.m}</text>)}</g>
-    {r > 0 && <circle cx={px} cy={py} r={r} fill="url(#patch)"/>}
+    {/* A wreck's patch only tints water. Any other story's patch can fall on land too. */}
+    {r > 0 && ship && <circle cx={px} cy={py} r={r} fill="url(#patch)"/>}
     <path d={c.land} class="land"/>
+    {r > 0 && !ship && <circle cx={px} cy={py} r={r} fill="url(#patch)"/>}
     <path d={c.road} class="road"/><path d={c.road} class="road in"/>
     {r === 0 && <circle cx={px} cy={py} r="5" class="exact"/>}
   </svg>

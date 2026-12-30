@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { site } from '../site.mjs';
 import { crop, onChart, toKm, patchKm } from './chart';
 import { smart } from './text';
-import { longDate, storyUrl, type Story } from './stories';
+import { byline, storyUrl, type Story } from './stories';
 
 const font = (f: string) => fs.readFileSync(`src/fonts/${f}.ttf`);
 const fonts = [
@@ -53,10 +53,11 @@ function chartSvg(story: Story, w: number, h: number, scale: number, at = { x: 0
   const c = crop({ cx: kx + ((0.5 - at.x) * w) / scale, cy: ky + ((0.5 - at.y) * h) / scale, w, h, scale });
   const [px, py] = c.place(lat, lon);
   const r = patchKm[precision] * scale, u = scale / 46;
+  const patch = r ? `<circle cx="${px}" cy="${py}" r="${r}" fill="url(#p)"/>` : '';
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><radialGradient id="p"><stop offset="0" stop-color="${C.warn}" stop-opacity=".55"/><stop offset=".55" stop-color="${C.warn}" stop-opacity=".26"/><stop offset="1" stop-color="${C.warn}" stop-opacity="0"/></radialGradient></defs>
 <rect width="100%" height="100%" fill="${C.shoal}"/><path d="${c.deep}" fill="${C.page}" fill-rule="evenodd"/><path d="${c.contours}" fill="none" stroke="${C.line}" stroke-width="${u}"/>
-${r ? `<circle cx="${px}" cy="${py}" r="${r}" fill="url(#p)"/>` : ''}<path d="${c.land}" fill="${C.land}" stroke="${C.ink}" stroke-width="${1.4 * u}"/>
+${story.data.ship ? patch : ''}<path d="${c.land}" fill="${C.land}" stroke="${C.ink}" stroke-width="${1.4 * u}"/>${story.data.ship ? '' : patch}
 <path d="${c.road}" fill="none" stroke="${C.ink}" stroke-width="${3.6 * u}" stroke-linejoin="round"/><path d="${c.road}" fill="none" stroke="${C.land}" stroke-width="${1.6 * u}" stroke-linejoin="round"/>
 ${r ? '' : `<circle cx="${px}" cy="${py}" r="${6 * u}" fill="${C.ink}"/>`}</svg>`);
 }
@@ -82,12 +83,12 @@ export async function drawImage(story: Story, name: string) {
   const s = story.data;
   const [, claim, fix] = smart(s.title).match(/^(.*?)(?:\s*(\([^)]*\)))?$/)!;
   const tail = fix ? { text: fix, color: C.warn } : undefined;
-  const who = smart(s.ship), when = longDate(s.date), link = storyUrl(story).replace(/^https:\/\//, '');
+  const who = smart(byline(story, true)), link = storyUrl(story).replace(/^https:\/\//, '');
 
   if (name === 'preview') {
     return compose(1200, 630, C.page, [{ input: chartSvg(story, 430, 630, 62, { x: 0.45, y: 0.5 }), left: 770, top: 0 }, rule(768, 0, 3, 630)], [
       { text: claim, tail, box: { x: 60, y: 56, w: 660, h: 370 }, font: 'Head', max: 128, min: 52, leading: 0.98 },
-      { text: `${who}, ${when}`, box: { x: 60, y: 444, w: 660, h: 60 }, font: 'Body', weight: 600, max: 34, min: 24, leading: 1.2 },
+      { text: who, box: { x: 60, y: 444, w: 660, h: 60 }, font: 'Body', weight: 600, max: 34, min: 24, leading: 1.2 },
       { text: site.name, box: { x: 60, y: 528, w: 660, h: 50 }, font: 'Head', max: 36, min: 28, color: C.soft },
     ]);
   }
@@ -95,7 +96,7 @@ export async function drawImage(story: Story, name: string) {
     const b = REEL_SAFE;
     return compose(1080, 1920, C.page, [{ input: chartSvg(story, 1080, 660, 100, { x: 0.52, y: 0.42 }), left: 0, top: 1260 }, rule(0, 1257, 1080, 4)], [
       { text: claim, tail, box: { ...b, h: 740 }, font: 'Head', max: 210, min: 80, leading: 0.96, valign: 'bottom' },
-      { text: `${who}, ${when}`, box: { ...b, y: b.y + 780, h: 130 }, font: 'Body', weight: 600, max: 46, min: 32, leading: 1.25 },
+      { text: who, box: { ...b, y: b.y + 780, h: 130 }, font: 'Body', weight: 600, max: 46, min: 32, leading: 1.25 },
     ]);
   }
   const n = Number(name.replace('carousel-', '')), last = s.carousel.length + 2;
@@ -103,7 +104,7 @@ export async function drawImage(story: Story, name: string) {
   if (n === 1) {
     return compose(1080, 1350, C.page, [{ input: chartSvg(story, 1080, 520, 84, { x: 0.52, y: 0.46 }), left: 0, top: 0 }, rule(0, 520, 1080, 4)], [
       { text: claim, tail, box: { x: 80, y: 580, w: 920, h: 480 }, font: 'Head', max: 176, min: 72, leading: 0.97 },
-      { text: `${who}, ${when}`, box: { x: 80, y: 1090, w: 920, h: 110 }, font: 'Body', weight: 600, max: 42, min: 30, leading: 1.25 },
+      { text: who, box: { x: 80, y: 1090, w: 920, h: 110 }, font: 'Body', weight: 600, max: 42, min: 30, leading: 1.25 },
       foot,
     ]);
   }

@@ -1,0 +1,27 @@
+---
+// One page for each series that has at least one story readers can open.
+import Base from '../../layouts/Base.astro';
+import { bySeries, storyPath, byline, label, type Story } from '../../lib/stories';
+import { seriesSlug } from '../../series.mjs';
+import { smart } from '../../lib/text';
+import { site } from '../../site.mjs';
+export async function getStaticPaths() {
+  const all = await bySeries();
+  return all.map((x) => ({ params: { series: seriesSlug(x.name) }, props: { ...x, others: all.filter((o) => o !== x).map(({ name, path }) => ({ name, path })) } }));
+}
+interface Props { name: string; stories: Story[]; others: { name: string; path: string }[] }
+const { name, stories, others } = Astro.props;
+---
+<Base title={`${name}: ${site.name}`} description={`Every “${name}” from the east shore of Lake Superior, newest first.`}>
+  <h1>{name}</h1>
+  <ol>{stories.map((s) => (
+    <li><a href={storyPath(s)}>{s.data.ship || s.data.date ? <span class="soft">{smart(byline(s))}</span> : null}<h2>{smart(s.data.title)}</h2></a>
+      {label(s) && <p class="flag">{label(s)}</p>}<p>{smart(s.data.summary)}</p></li>))}</ol>
+  {others.length > 0 && <nav aria-label="Other series"><h2>Other series</h2><ul>{others.map((o) => <li><a href={o.path}>{o.name}</a></li>)}</ul></nav>}
+</Base>
+<style>
+  h1 { font-size: clamp(3rem, 12vw, 4.4rem); margin-bottom: 20px; }
+  ol, ul { list-style: none; margin: 0; padding: 0; } ol li { border-top: 1px solid var(--line); padding: 16px 0; } ol p { margin: 6px 0 0; font-size: 1.125rem; line-height: 1.45; } ol .flag { margin: 10px 0 4px; font-size: 1rem; }
+  ol a { display: block; text-decoration: none; font-size: 1.125rem; } ol h2 { font-size: 1.9rem; margin-top: 2px; } ol a:hover h2 { text-decoration: underline; text-decoration-thickness: 2px; }
+  nav { margin-top: 44px; } nav h2 { font-size: 1.6rem; } nav ul { display: flex; flex-wrap: wrap; gap: 0 26px; } nav a { display: inline-block; padding: 10px 0; }
+</style>

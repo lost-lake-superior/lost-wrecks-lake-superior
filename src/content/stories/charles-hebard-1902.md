@@ -1,5 +1,6 @@
 ---
 title: Lost with all hands (they weren't)
+series: Shore story
 ship: Charles Hebard
 type: Wooden lumber steamer
 date: "1902-11-29"

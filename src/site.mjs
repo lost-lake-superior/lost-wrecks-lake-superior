@@ -1,7 +1,7 @@
 // Everything about the site that isn't a story lives here.
 export const site = {
   name: 'North of Pancake', // working name
-  tagline: 'True stories from the east shore of Lake Superior, starting with shipwrecks.',
+  tagline: 'True stories from the east shore of Lake Superior.',
   // The full public address, with no slash at the end. Change it here if you get a domain.
   url: 'https://lost-lake-superior.github.io/lost-wrecks-lake-superior',
   email: 'lost.lake.superior@gmail.com',

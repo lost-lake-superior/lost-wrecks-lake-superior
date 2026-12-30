@@ -1,26 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
 import Voyage from '../components/Voyage.astro';
-import { readable, storyPath, year, label } from '../lib/stories';
+import { readable, storyPath, listLine, label, bySeries } from '../lib/stories';
 import { smart } from '../lib/text';
 import { site } from '../site.mjs';
 const stories = await readable();
+const series = await bySeries();
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: site.url + '/', description: site.tagline, inLanguage: 'en-CA' };
 ---
-<Base home title={`${site.name}: shipwreck stories from Lake Superior’s east shore`} description={site.tagline} jsonLd={jsonLd}>
+<Base home title={`${site.name}: true stories from Lake Superior’s east shore`} description={site.tagline} jsonLd={jsonLd}>
   <Fragment slot="wide">
     <header><h1>{site.name}</h1><p>{site.tagline}</p></header>
     <Voyage stories={stories} />
   </Fragment>
+  <nav class="browse" aria-label="Browse by series"><h2>Browse by series</h2><ul>{series.map((x) => <li><a href={x.path}>{x.name}</a> <span class="soft">{x.stories.length}</span></li>)}</ul></nav>
   <h2 id="stories">Every story, going up the shore</h2>
   <ol>{stories.map((s, i) => (
-    <li><a href={storyPath(s)}><span class="soft"><b>{i + 1}.</b> {smart(s.data.ship)}, {year(s)}</span><h3>{smart(s.data.title)}</h3></a>
+    <li><a href={storyPath(s)}><span class="soft"><b>{i + 1}.</b> {smart(listLine(s))}</span><h3>{smart(s.data.title)}</h3></a>
       {label(s) && <p class="flag">{label(s)}</p>}<p>{smart(s.data.summary)}</p></li>))}</ol>
   <p class="credit">Shoreline and road © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Depths in metres, NOAA. Not for navigation.</p>
 </Base>
 <style>
   header { max-width: 42rem; margin: 0 auto; padding: 24px 20px 18px; } h1 { font-size: clamp(3rem, 13vw, 5rem); line-height: .98; } header p { margin: .5rem 0 0; max-width: 32ch; }
   h2 { font-size: 2rem; margin: 16px 0 18px; }
+  .browse { margin-bottom: 40px; } .browse ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 26px; } .browse li { border: 0; padding: 0; } .browse li a { display: inline-block; padding: 10px 0; text-decoration: underline; font-size: 1.1875rem; }
   ol { list-style: none; margin: 0; padding: 0; } li { border-top: 1px solid var(--line); padding: 16px 0; } li p { margin: 6px 0 0; font-size: 1.125rem; line-height: 1.45; }
   li a { display: block; text-decoration: none; font-size: 1.125rem; } li a:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; } h3 { font-size: 1.9rem; margin-top: 2px; } li .flag { margin: 10px 0 4px; font-size: 1rem; }
   .credit { font-size: .9375rem; line-height: 1.45; color: var(--soft); margin: 24px 0 0; }
