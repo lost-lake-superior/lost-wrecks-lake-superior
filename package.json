@@ -1,0 +1,31 @@
+{
+  "name": "north-of-pancake",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:preview": "node scripts/build-preview.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/libre-caslon-condensed": "^6.0.1",
+    "@fontsource-variable/literata": "^6.0.2",
+    "@fontsource/libre-caslon-condensed": "^6.0.1",
+    "@fontsource/literata": "^6.0.2",
+    "astro": "^7.5.5",
+    "satori": "^0.67.2",
+    "sharp": "^0.35.6",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "d3-contour": "^4.0.3",
+    "playwright-core": "^1.66.1",
+    "subset-font": "^2.10.0"
+  }
+}
