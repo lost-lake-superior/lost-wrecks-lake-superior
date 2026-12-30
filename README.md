@@ -1,6 +1,6 @@
 # North of Pancake
 
-Our story site. You're reading this because it's been a while. Here is everything you do, in the order you'll need it.
+Our story site: shore stories, Did you know, Neighbours, Road trip and Behind the motel. You're reading this because it's been a while. Here is everything you do, in the order you'll need it.
 
 **This repo is public.** Only published stories go in it. Unpublished ones sit in `src/content/upcoming/` on your computer, and git ignores that folder. **Nothing else backs it up, so copy it somewhere safe.** The same goes for `wreck-stories.md`.
 
@@ -33,11 +33,14 @@ Open the address it prints. This shows everything, including unpublished and hel
 4. Wait about two minutes, then open the story page to be sure it's there. After that, post from its kit page.
 
 ## Add a new story
-In Claude Code, type `/new-story` with the ship and year. Or by hand:
+Only full stories go here. Short daily posts stay on Facebook, Instagram and TikTok.
 
-    npm run new-story -- "William Example" 1901
+In Claude Code, type `/new-story` with the series and a name. Or by hand, with the year if there is one, and `--ship` if it's about a ship:
 
-Fill in every `TODO` in the file it makes. Then:
+    npm run new-story -- "Road trip" "Example Falls"
+    npm run new-story -- "Shore story" "William Example" 1901 --ship
+
+Fill in every `TODO` in the file it makes. Delete lines that don't apply, such as the number aboard. Then:
 
     npm run ready -- william-example-1901
 
@@ -61,6 +64,9 @@ Reel: put the `.mp4`, a poster image and a captions file (`.vtt`) in `public/vid
       src: /lost-wrecks-lake-superior/video/name.mp4
       poster: /lost-wrecks-lake-superior/video/name.jpg
       captions: /lost-wrecks-lake-superior/video/name.vtt
+
+## Add or rename a series
+Edit the list in `src/series.mjs`. If you rename one, change it in its stories too. A series gets its own page once it has a published story.
 
 ## Change the name, address, email or social links
 All in `src/site.mjs`. Images and links update themselves on the next build.
