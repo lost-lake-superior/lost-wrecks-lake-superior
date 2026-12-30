@@ -1,0 +1,31 @@
+@font-face { font-family: Head; src: url(/fonts/head-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Body; src: url(/fonts/body.woff2) format('woff2'); font-weight: 400 600; font-display: swap; }
+/* Georgia, sized to match, so the page doesn't jump when the real faces arrive. */
+@font-face { font-family: HeadFallback; src: local('Georgia Bold'), local('Georgia'); size-adjust: 74%; font-weight: 700; }
+@font-face { font-family: BodyFallback; src: local('Georgia'); size-adjust: 103%; }
+
+/* Colours come from a Great Lakes paper chart. Magenta has one job: "be careful with this". */
+:root {
+  color-scheme: light dark;
+  --land: #f2e2b6; --shoal: #c9e1ec; --deep: #fbfcfa; --page: #fbfcfa;
+  --ink: #1c2833; --soft: #4b5a66; --line: #8fa3b0; --warn: #a1125c;
+}
+/* A chart table at night: lamp-coloured ink on dark water. */
+@media (prefers-color-scheme: dark) {
+  :root { --land: #38301f; --shoal: #1b3440; --deep: #0f181e; --page: #0f181e; --ink: #eadfc8; --soft: #b3ab99; --line: #50636e; --warn: #f58abb; }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 1.1875rem/1.6 Body, BodyFallback, Georgia, serif; }
+h1, h2, h3 { font: 700 2rem/1.04 Head, HeadFallback, Georgia, serif; text-wrap: balance; margin: 0; }
+p { margin: 0 0 1.15em; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--warn); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 20px; top: 10px; background: var(--page); padding: 8px 12px; z-index: 2; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font: 700 1.2rem/1 Head, HeadFallback, Georgia, serif; }
+.top a { text-decoration: none; padding: 15px 0; } .top a:hover { text-decoration: underline; }
+main { max-width: 42rem; margin: 0 auto; padding: 24px 20px 48px; }
+.flag { display: inline-block; border: 1.5px dashed var(--warn); color: var(--warn); font-weight: 600; font-size: 1rem; line-height: 1.3; padding: 6px 12px; margin: 0 0 16px; }
+.soft { color: var(--soft); }

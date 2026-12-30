@@ -1,0 +1,13 @@
+---
+// Plain list for now. The shoreline map is built on top of this list, never instead of it.
+import Base from '../layouts/Base.astro';
+import { readable, storyPath, year, label } from '../lib/stories';
+import { smart } from '../lib/text';
+import { site } from '../site.mjs';
+const stories = await readable();
+---
+<Base title={`${site.name}: shipwreck stories from Lake Superior's east shore`} description={site.tagline}>
+  <h1 style="font-size:3.4rem">{site.name}</h1><p>{site.tagline}</p>
+  <h2 id="stories">Every story, going up the shore</h2>
+  <ol style="padding-left:1.4em">{stories.map((s) => <li><a href={storyPath(s)}>{smart(s.data.title)}</a><br />{smart(s.data.ship)}, {year(s)}{label(s) && ` (${label(s)})`}</li>)}</ol>
+</Base>

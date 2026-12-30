@@ -1,0 +1,83 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ShoreCrop from '../../components/ShoreCrop.astro';
+import { readable, storyPath, storyUrl, longDate, label, year, type Story } from '../../lib/stories';
+import { smart, linksToHtml } from '../../lib/text';
+import { site } from '../../site.mjs';
+
+export async function getStaticPaths() {
+  const all = await readable();
+  return all.map((story, i) => ({ params: { slug: story.id }, props: { story, next: all[i + 1] ?? null } }));
+}
+interface Props { story: Story; next: Story | null }
+const { story, next } = Astro.props;
+const s = story.data;
+const { Content } = await render(story);
+
+// A title like "Lost with all hands (they weren't)" gets its correction in the chart's warning colour.
+const [, claim, correction] = smart(s.title).match(/^(.*?)(\s*\([^)]*\))?$/)!;
+const count = (n: number | null) => (n === null ? 'Not recorded' : n === 0 ? 'None' : String(n));
+const facts = [
+  ['Ship', `${smart(s.ship)}, ${s.type[0].toLowerCase()}${s.type.slice(1)}`],
+  ['Date', longDate(s.date)],
+  ['Place', smart(s.place) + (s.map.precision !== 'exact' && s.map.note ? `. ${smart(s.map.note)}` : '')],
+  ['Aboard', count(s.aboard)],
+  ['Lost', count(s.lost)],
+];
+const careful = (l: string) => /^(Where sources disagree|Not confirmed)/.test(l);
+const flag = label(story);
+const image = `/social/${story.id}/preview.png`;
+const org = { '@type': 'Organization', name: site.name, url: site.url + '/' };
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'Article', headline: s.title, description: s.summary, image: [site.url + image],
+  datePublished: s.publish.toISOString().slice(0, 10), author: org, publisher: org, mainEntityOfPage: storyUrl(story), inLanguage: 'en-CA',
+};
+const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=story&utm_campaign=${story.id}`;
+---
+<Base title={smart(`${s.ship}, ${year(story)}: ${s.title}`)} description={smart(s.summary)} image={image} imageAlt={smart(`${s.title}. ${s.ship}, ${longDate(s.date)}.`)} type="article" published={jsonLd.datePublished} jsonLd={jsonLd}>
+  {s.map.lat !== null && <ShoreCrop slot="wide" story={story} />}
+  <article>
+    {flag && <p class="flag">{flag}</p>}
+    <h1>{claim}{correction && <span>{correction}</span>}</h1>
+    <dl>{facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <div class="story"><Content /></div>
+
+    {s.video && (
+      <video controls preload="none" playsinline poster={s.video.poster}>
+        <source src={s.video.src} type="video/mp4" /><track kind="captions" src={s.video.captions} srclang="en" label="English" default />
+      </video>
+    )}
+
+    <section aria-labelledby="how">
+      <h2 id="how">How we know</h2>
+      <ul>{s.howWeKnow.map((h) => <li class:list={{ careful: careful(h.label) }}><strong>{smart(h.label)}:</strong> <Fragment set:html={linksToHtml(h.text)} /></li>)}</ul>
+    </section>
+
+    <section aria-labelledby="family">
+      <h2 id="family">Was this your family?</h2>
+      <p>Write to us at <a href={`mailto:${site.email}?subject=${encodeURIComponent(s.ship)}`}>{site.email}</a>.</p>
+    </section>
+  </article>
+  {next && <a class="next" href={storyPath(next)}><span>Next story up the shore</span><b>{smart(next.data.title)}</b><span>{smart(next.data.ship)}, {year(next)}</span></a>}
+  {s.motelLine && <p class="motel">Our family runs <a href={motel}>{site.motel.name}</a>, just down the shore.</p>}
+</Base>
+<style is:global>
+  .shore { margin: 0; } .shore svg { display: block; width: 100%; height: clamp(200px, 26vw, 320px); border-block: 1px solid var(--ink); }
+  .shore figcaption { font-size: .8125rem; line-height: 1.4; color: var(--soft); max-width: 42rem; margin: 0 auto; padding: 8px 20px 0; }
+  .shore .land { fill: var(--land); stroke: var(--ink); stroke-width: 1.3; } .shore .iso { fill: none; stroke: var(--line); stroke-width: .7; }
+  .shore .road { fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linejoin: round; } .shore .road.in { stroke: var(--land); stroke-width: 1.4; }
+  .shore .snd text { font: 400 11px Body, Georgia, serif; fill: var(--soft); text-anchor: middle; } .shore .exact { fill: var(--ink); }
+</style>
+<style>
+  h1 { font-size: clamp(3.1rem, 11vw, 4.5rem); line-height: 1; } h1 span { display: block; color: var(--warn); }
+  dl { margin: 24px 0 28px; padding: 14px 0; border-block: 1px solid var(--line); font-size: 1.125rem; line-height: 1.4; }
+  dl div { display: grid; grid-template-columns: 5.2rem 1fr; padding: 3px 0; } dt { color: var(--soft); } dd { margin: 0; }
+  h2 { margin: 48px 0 14px; }
+  ul { list-style: none; margin: 0; padding: 0; } li { margin: 0 0 16px; line-height: 1.5; font-size: 1.125rem; }
+  .careful { border: 1.5px dashed var(--warn); padding: 12px 16px; } .careful strong { color: var(--warn); }
+  video { width: 100%; max-width: 360px; aspect-ratio: 9 / 16; display: block; margin: 32px auto; background: var(--shoal); }
+  .next { display: block; text-decoration: none; border-block: 1px solid var(--ink); padding: 18px 0; margin-top: 48px; }
+  .next b { display: block; font: 700 2rem/1.05 Head, HeadFallback, Georgia, serif; } .next span { color: var(--soft); font-size: 1.125rem; } .next:hover b { text-decoration: underline; text-decoration-thickness: 2px; }
+  .motel { color: var(--soft); font-size: 1.125rem; margin: 40px 0 0; }
+</style>

@@ -1,0 +1,28 @@
+---
+import { crop, toKm, patchKm } from '../lib/chart';
+import type { Story } from '../lib/stories';
+interface Props { story: Story }
+const { map, ship } = Astro.props.story.data;
+const w = 720, h = 250, scale = 46;
+const [x, y] = toKm(map.lat!, map.lon!);
+const c = crop({ cx: x, cy: y, w, h, scale });
+const [px, py] = c.place(map.lat!, map.lon!);
+const r = patchKm[map.precision] * scale;
+const alt = map.precision === 'exact'
+  ? `Map of the water where the ${ship} lies.`
+  : `Map of the shore, with a soft patch of water marking roughly where the ${ship} was wrecked.`;
+---
+<figure class="shore">
+  <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={alt}>
+    <defs><radialGradient id="patch"><stop offset="0" stop-color="var(--warn)" stop-opacity=".55"/><stop offset=".55" stop-color="var(--warn)" stop-opacity=".26"/><stop offset="1" stop-color="var(--warn)" stop-opacity="0"/></radialGradient></defs>
+    <rect width={w} height={h} fill="var(--shoal)"/>
+    <path d={c.deep} fill="var(--deep)" fill-rule="evenodd"/>
+    <path d={c.contours} class="iso"/>
+    <g class="snd" aria-hidden="true">{c.soundings.filter((s) => Math.hypot(s.x - px, s.y - py) > r).map((s) => <text x={s.x} y={s.y}>{s.m}</text>)}</g>
+    {r > 0 && <circle cx={px} cy={py} r={r} fill="url(#patch)"/>}
+    <path d={c.land} class="land"/>
+    <path d={c.road} class="road"/><path d={c.road} class="road in"/>
+    {r === 0 && <circle cx={px} cy={py} r="5" class="exact"/>}
+  </svg>
+  <figcaption>Shoreline and road © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Depths in metres, NOAA. Not for navigation.</figcaption>
+</figure>
