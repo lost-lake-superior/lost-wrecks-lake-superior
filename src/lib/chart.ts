@@ -5,6 +5,9 @@ const { origin: O } = chart;
 /** Latitude and longitude to kilometres on our flat map. */
 export const toKm = (lat: number, lon: number): Pt => [(lon - O.lon) * O.k * O.c, (O.lat - lat) * O.k];
 
+/** False for places beyond the edge of the shoreline we have. */
+export const onChart = (lat: number, lon: number) => { const [x, y] = toKm(lat, lon); return x > 3 && x < 45 && y > -3 && y < 42; };
+
 export interface Crop { cx: number; cy: number; w: number; h: number; scale: number } // centre in km, size in px, px per km
 
 const clipSide = (pts: Pt[], inside: (p: Pt) => boolean, cut: (a: Pt, b: Pt) => Pt) => {
@@ -49,4 +52,14 @@ const pt = (p: Pt) => `${n(p[0])} ${n(p[1])}`;
 const d = (r: Pt[]) => 'M' + r.map(pt).join('L');
 
 /** How wide the soft patch is, in kilometres. "exact" gets a small mark instead. */
-export const patchKm = { exact: 0, approximate: 1.3, area: 2.2 } as const;
+export const patchKm = { exact: 0, approximate: 1.3, area: 1.8 } as const;
+
+/** The whole coast, for the home page. Same drawing as crop(), not cut down. */
+export function whole(scale: number) {
+  const line = (r: number[][]) => 'M' + r.map(([x, y]) => pt([x * scale, y * scale])).join('L');
+  return {
+    land: chart.land.map((r) => line(r) + 'Z').join(''), deep: chart.deep.map((r) => line(r) + 'Z').join(''),
+    contours: chart.contours.map(line).join(''), road: chart.road.map(line).join(''),
+    soundings: chart.soundings.map(([x, y, m]) => ({ x: Math.round(x * scale), y: Math.round(y * scale), m })),
+  };
+}

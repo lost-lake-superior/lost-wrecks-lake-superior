@@ -1,0 +1,118 @@
+---
+// The shoreline on the home page. As the reader scrolls, the map carries them north up the coast.
+// Without scroll animation (older browser, or reduced motion) the whole coast shows at once, with numbers.
+// It is hidden from screen readers: the list below it holds the same stories and links.
+import { whole, toKm, patchKm, onChart } from '../lib/chart';
+import { storyPath, year, label, type Story } from '../lib/stories';
+import { smart } from '../lib/text';
+import { site } from '../site.mjs';
+interface Props { stories: Story[] }
+const S = 44; // pixels per kilometre while sailing
+const { stories } = Astro.props;
+const c = whole(S);
+const px = (lat: number, lon: number) => toKm(lat, lon).map((v) => v * S) as [number, number];
+
+const numbered = stories.map((story, i) => ({ story, n: i + 1 }));
+const W = 152;
+const placed = numbered.filter(({ story: { data: { map } } }) => map.lat !== null && map.lon !== null).map(({ story, n }) => {
+  const { lat, lon, precision } = story.data.map, [x, y] = px(lat!, lon!), r = patchKm[precision] * S;
+  const title = smart(story.data.title), parts = title.match(/^(.*?)\s*(\([^)]*\))?$/)!.slice(1), who = `${smart(story.data.ship).split(',')[0]}, ${year(story)}`, flag = label(story);
+  const near = onChart(lat!, lon!);
+  const height = Math.ceil(who.length / 18) * 19 + (near ? Math.ceil(title.length / 13) * 24 : 66) + (flag ? 20 : 0) + 6;
+  return { story, n, x, y, r, parts, who, flag, near, height, left: 0, top: 0 };
+});
+// Beyond the map's edge: say so at the right height on the shore, rather than shrink the coast to fit it in.
+const [shoreX] = px(46.98389, -84.78722);
+const kmOff = (x: number) => Math.round((shoreX - x) / S);
+let bottom = -Infinity;
+for (const p of [...placed].sort((a, b) => a.y - b.y)) {
+  p.left = (p.near ? p.x - Math.max(p.r * 0.75, 18) : shoreX - 26) - W;
+  p.top = Math.max(p.y - p.height / 2, bottom + 12);
+  bottom = p.top + p.height;
+}
+
+const names = [
+  { t: ['Pancake Bay'], at: [46.95583, -84.68056], dx: 0, dy: 18, water: true, mid: true },
+  { t: ['Batchawana Bay'], at: [46.8506, -84.5510], dx: 0, dy: 0, water: true, mid: true },
+  { t: ['Coppermine', 'Point'], at: [46.98389, -84.78722], dx: 42, dy: 0 },
+  { t: ['Mamainse', 'Harbour'], at: [47.038, -84.783], dx: 34, dy: -14 },
+].map((n) => { const [x, y] = px(n.at[0], n.at[1]); return { ...n, x: Math.round(x + n.dx), y: Math.round(y + n.dy) }; });
+const [mx, my] = px(site.motel.lat, site.motel.lon);
+
+// Keep depth numbers out from under the words.
+const boxes = [
+  ...placed.map((p) => [p.left - 8, p.top - 6, p.left + W + p.r, p.top + p.height + 14]),
+  ...names.filter((n) => n.water).map((n) => [n.x - 66, n.y - 18, n.x + 66, n.y + 12]),
+];
+const soundings = c.soundings.filter((s) => !boxes.some(([a, b, d, e]) => s.x > a && s.x < d && s.y > b && s.y < e));
+
+// The course: kilometres east and south of the map's corner. It starts beside the southernmost story.
+const south = Math.max(...placed.filter((p) => p.near).map((p) => p.y / S), 0);
+const course = [[29.7, 34.4], [29.7, 28.4], [31, 22.8], [25.5, 17.2], [16.6, 12.4], [13.6, 8.3]].filter(([, y]) => south > 24 || y < 25);
+let run = 0;
+const legs = course.map(([x, y], i) => { if (i) run += Math.hypot(x - course[i - 1][0], y - course[i - 1][1]) * S; return { x, y, run }; });
+const move = (x: number, y: number) => `transform:translate(calc(50vw - ${Math.round(x * S)}px),calc(var(--h)/2 - ${Math.round(y * S)}px))`;
+// These rules stay out of the <style> block on purpose: the CSS minifier merges animation-timeline into the
+// animation shorthand, browsers reject the result, and the map stops moving.
+const last = legs.at(-1)!;
+const frames = `@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()) and (overflow:clip){.voyage .map{${move(last.x, last.y)};animation:sail linear both;animation-timeline:--voyage;animation-range:contain 0% contain 100%}}}@keyframes sail{${legs.map((l) => `${((l.run / run) * 100).toFixed(1)}%{${move(l.x, l.y)}}`).join('')}}.voyage{--run:${Math.round(run * 1.05)}px}`;
+const view = [9 * S, -0.5 * S, 27 * S, 36.5 * S].join(' ');
+---
+<style is:inline set:html={frames}></style>
+<div class="voyage" aria-hidden="true">
+  <div class="view">
+    <div class="map">
+      <svg viewBox={view} width={27 * S} height={36.5 * S}>
+        <defs><radialGradient id="patch"><stop offset="0" stop-color="var(--warn)" stop-opacity=".5"/><stop offset=".55" stop-color="var(--warn)" stop-opacity=".24"/><stop offset="1" stop-color="var(--warn)" stop-opacity="0"/></radialGradient></defs>
+        <rect x="-1500" y="-900" width="5000" height="3600" fill="var(--shoal)"/>
+        <path d={c.deep} fill="var(--deep)" fill-rule="evenodd"/>
+        <path d={c.contours} class="iso"/>
+        <g class="snd">{soundings.map((s) => <text x={s.x} y={s.y}>{s.m}</text>)}</g>
+        {placed.filter((p) => p.near && p.r > 0).map((p) => <circle cx={p.x} cy={p.y} r={p.r} fill="url(#patch)"/>)}
+        <path d={c.land} class="land"/>
+        <path d={c.road} class="road"/><path d={c.road} class="road in"/>
+        {placed.filter((p) => p.near && p.r === 0).map((p) => <circle cx={p.x} cy={p.y} r="6" fill="var(--ink)"/>)}
+        <rect class="motel" x={mx - 5} y={my - 5} width="10" height="10"/>
+        <g class="names">
+          {names.map((n) => <text class:list={{ water: n.water }} text-anchor={n.mid ? 'middle' : 'start'}>{n.t.map((t, i) => <tspan x={n.x} y={n.y + i * 18}>{t}</tspan>)}</text>)}
+          <text x={mx + 14} y={my - 34}>{site.motel.name.split(' & ')[0]}</text><text x={mx + 118} y={my - 10} class="hw">Highway 17</text>
+        </g>
+        <g class="nums">
+          {placed.filter((p) => p.near).map((p) => <text x={p.x - Math.max(p.r, 40) - 14} y={p.y + 20} text-anchor="end">{p.n}</text>)}
+          <text class="s" x={mx + 24} y={my - 30}>Motel</text><text class="s" x={mx + 420} y={my - 30}>Highway 17</text>
+        </g>
+      </svg>
+      {placed.map((p) => {
+        const style = `left:${Math.round(p.left)}px;top:${Math.round(p.top)}px;width:${W}px`;
+        return p.near
+          ? <a class="stn" tabindex="-1" href={storyPath(p.story)} style={style}>{p.flag && <em>{p.flag}</em>}<b>{p.who}</b><span>{p.parts[0]} {p.parts[1] && <u>{p.parts[1]}</u>}</span></a>
+          : <a class="stn off" tabindex="-1" href={storyPath(p.story)} style={style}>{p.flag && <em>{p.flag}</em>}<b>{p.who}</b><i>{kmOff(p.x)} km west of this shore, past the edge of the map</i></a>;
+      })}
+    </div>
+  </div>
+</div>
+<style>
+  .view { overflow: hidden; border-block: 1px solid var(--ink); background: var(--shoal); }
+  .land { fill: var(--land); stroke: var(--ink); stroke-width: 3; } .iso { fill: none; stroke: var(--line); stroke-width: 1.6; } .motel { fill: var(--ink); transform-box: fill-box; transform-origin: center; transform: scale(2.6); }
+  .road { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; } .road.in { stroke: var(--land); stroke-width: 3; }
+  svg { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
+  .stn, .snd, .names { display: none; }
+  .nums text { font: 700 62px Head, HeadFallback, Georgia, serif; fill: var(--ink); } .nums .s { font: 400 46px Body, BodyFallback, Georgia, serif; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (overflow: clip) {
+      .voyage { --h: min(100svh, 960px); height: calc(var(--h) + var(--run)); view-timeline: --voyage block; }
+      .view { position: sticky; top: 0; height: var(--h); overflow: clip; }
+      .map { position: absolute; left: 0; top: 0; }
+      svg { position: absolute; left: 396px; top: -22px; width: 1188px; height: 1606px; max-width: none; overflow: visible; margin: 0; }
+      .land { stroke-width: 1.3; } .iso { stroke-width: .7; } .road { stroke-width: 3.2; } .road.in { stroke-width: 1.4; } .motel { transform: none; }
+      .snd, .names { display: inline; } .nums { display: none; }
+      .snd text { font: 400 11px Body, BodyFallback, Georgia, serif; fill: var(--soft); text-anchor: middle; }
+      .names text { font: 400 15px Body, BodyFallback, Georgia, serif; fill: var(--ink); } .names .water { fill: var(--soft); paint-order: stroke; stroke: var(--deep); stroke-width: 4px; stroke-linejoin: round; } .names .hw { font-size: 13px; }
+      .stn { position: absolute; display: block; text-decoration: none; line-height: 1.2; } .stn b { display: block; font-weight: 600; font-size: .9375rem; margin-bottom: 3px; }
+      .stn span { display: block; font: 700 1.45rem/1.02 Head, HeadFallback, Georgia, serif; } .stn:hover span, .stn:hover i { text-decoration: underline; }
+      .stn u { text-decoration: none; white-space: nowrap; }
+      .stn i { font-style: normal; font-size: .9375rem; display: block; color: var(--soft); } .stn em { font: 600 .8125rem/1.3 Body, Georgia, serif; color: var(--warn); display: block; margin-bottom: 2px; }
+    }
+  }
+</style>
