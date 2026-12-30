@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../site.mjs';
+const draft = true; // set to false once the family has approved these words
+const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=about&utm_campaign=about`;
+---
+<Base title={`About us: ${site.name}`} description="Who we are, how we check these stories, and how to send us a correction.">
+  {draft && <p class="flag">Draft</p>}
+  <h1>About us</h1>
+  <p>{site.name} is run by Dennis McCormack and the McCormack family. We tell true stories about the east shore of Lake Superior, starting with shipwrecks.</p>
+  <p>We also run <a href={motel}>{site.motel.name}</a>, on Highway 17 just north of Pancake Bay, Ontario. It’s open from late May through fall.</p>
+  <h2>How we check stories</h2>
+  <p>Every story ends with “How we know”: where each part came from, and where the sources disagree with each other. If we couldn’t confirm something, we say so. We don’t make up quotes or names, and we don’t show a picture as the real ship unless it is.</p>
+  <p>On the maps, a soft patch of colour means we only know roughly where something happened.</p>
+  <h2>Tell us what we got wrong</h2>
+  <p>If you have a correction, or your family carries one of these stories, write to us at <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
+</Base>
+<style>h1 { font-size: 3.2rem; margin-bottom: 18px; } h2 { margin: 40px 0 12px; }</style>

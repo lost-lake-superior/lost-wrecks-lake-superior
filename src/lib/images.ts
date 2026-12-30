@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import satori from 'satori';
 import sharp from 'sharp';
 import { site } from '../site.mjs';
-import { crop, toKm, patchKm } from './chart';
+import { crop, onChart, toKm, patchKm } from './chart';
 import { smart } from './text';
-import { longDate, storyPath, type Story } from './stories';
+import { longDate, storyUrl, type Story } from './stories';
 
 const font = (f: string) => fs.readFileSync(`src/fonts/${f}.ttf`);
 const fonts = [
@@ -48,7 +48,7 @@ async function layout(run: Run) {
 /** The piece of chart where the story happened, or open water if there is no position yet. */
 function chartSvg(story: Story, w: number, h: number, scale: number, at = { x: 0.5, y: 0.5 }) {
   const { lat, lon, precision } = story.data.map;
-  if (lat === null || lon === null) return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${C.shoal}"/></svg>`);
+  if (lat === null || lon === null || !onChart(lat, lon)) return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${C.shoal}"/></svg>`);
   const [kx, ky] = toKm(lat, lon);
   const c = crop({ cx: kx + ((0.5 - at.x) * w) / scale, cy: ky + ((0.5 - at.y) * h) / scale, w, h, scale });
   const [px, py] = c.place(lat, lon);
@@ -67,6 +67,12 @@ async function compose(w: number, h: number, background: string, layers: sharp.O
   return sharp({ create: { width: w, height: h, channels: 4, background } }).composite([...layers, ...text]).flatten({ background }).png({ palette: true, quality: 92 }).toBuffer();
 }
 
+/** One plain image for pages that aren't stories. */
+export const drawSiteImage = () => compose(1200, 630, C.shoal, [rule(60, 470, 1080, 3)], [
+  { text: site.name, box: { x: 60, y: 70, w: 1080, h: 270 }, font: 'Head', max: 170, min: 90, leading: 0.98, valign: 'bottom' },
+  { text: site.tagline, box: { x: 60, y: 365, w: 1080, h: 95 }, font: 'Body', max: 32, min: 26, leading: 1.3 },
+]);
+
 export const imageNames = (s: Story) => ['preview', ...Array.from({ length: s.data.carousel.length + 2 }, (_, i) => `carousel-${i + 1}`), 'reel-cover'];
 
 /** Areas the apps draw over on a 1080 x 1920 cover. Text stays inside this box. */
@@ -76,7 +82,7 @@ export async function drawImage(story: Story, name: string) {
   const s = story.data;
   const [, claim, fix] = smart(s.title).match(/^(.*?)(?:\s*(\([^)]*\)))?$/)!;
   const tail = fix ? { text: fix, color: C.warn } : undefined;
-  const who = smart(s.ship), when = longDate(s.date), link = (site.url + storyPath(story)).replace(/^https:\/\//, '');
+  const who = smart(s.ship), when = longDate(s.date), link = storyUrl(story).replace(/^https:\/\//, '');
 
   if (name === 'preview') {
     return compose(1200, 630, C.page, [{ input: chartSvg(story, 430, 630, 62, { x: 0.45, y: 0.5 }), left: 770, top: 0 }, rule(768, 0, 3, 630)], [
@@ -105,7 +111,7 @@ export async function drawImage(story: Story, name: string) {
     return compose(1080, 1350, C.land, [rule(80, 1200, 920, 3)], [
       { text: 'Read the full story', box: { x: 80, y: 200, w: 920, h: 460 }, font: 'Head', max: 180, min: 90, leading: 0.97, valign: 'bottom' },
       { text: 'Link in our bio, or go to', box: { x: 80, y: 720, w: 920, h: 70 }, font: 'Body', max: 42, min: 32, leading: 1.3 },
-      { text: link.replace('/stories/', '/\nstories/'), box: { x: 80, y: 800, w: 920, h: 240 }, font: 'Body', weight: 600, max: 54, min: 28, leading: 1.3 },
+      { text: link.replace(/\/(?=[^/])/g, '/\n').replace('stories/\n', 'stories/'), box: { x: 80, y: 800, w: 920, h: 240 }, font: 'Body', weight: 600, max: 54, min: 28, leading: 1.3 },
       foot,
     ]);
   }

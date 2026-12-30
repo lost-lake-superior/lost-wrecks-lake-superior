@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+import { href } from '../lib/stories';
+---
+<Base title="Page not found" description="That page isn’t here." noindex>
+  <h1>That page isn’t here</h1>
+  <p>The link may be old, or the story may not be out yet.</p>
+  <p><a href={href('/#stories')}>See every story</a></p>
+</Base>
+<style>h1 { font-size: 3.2rem; margin-bottom: 18px; }</style>
