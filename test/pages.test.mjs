@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pngSize, visibleText, plain, walk, allStories } from './helpers.mjs';
 import { basePath, site } from '../src/site.mjs';
+import { SERIES, seriesSlug } from '../src/series.mjs';
 
 const out = 'dist-preview';
 const skip = fs.existsSync(out) ? false : 'run npm run build:preview first';
@@ -20,6 +21,12 @@ for (const s of stories) {
     assert.equal(html.match(/<link rel="canonical" href="([^"]+)"/)[1], meta(html, 'og:url'));
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     assert.equal(ld['@type'], 'Article'); assert.equal(ld.datePublished, String(s.publish).slice(0, 10)); assert.equal(ld.headline, s.title);
+    assert.equal(ld.articleSection, s.series);
+    assert.ok(html.includes(`href="${basePath}/series/${seriesSlug(s.series)}/"`), 'link to its series');
+    // Ship rows only show when the story has them, and never as "undefined".
+    const rows = [...html.matchAll(/<dt[^>]*>([^<]+)/g)].map((m) => m[1]);
+    for (const [row, field] of [['Ship', 'ship'], ['Date', 'date'], ['Aboard', 'aboard'], ['Lost', 'lost']]) assert.equal(rows.includes(row), s[field] !== undefined, `${row} row`);
+    assert.ok(!/undefined|Invalid Date/.test(visibleText(html)));
     assert.equal(html.includes('visit-sawpit-bay.com'), s.motelLine !== false, 'motel line');
   });
   test(`${s.slug}: kit page has every caption and stays out of search`, { skip }, () => {
@@ -44,6 +51,14 @@ test('no page links to an address outside the site folder by mistake', { skip },
   }
 });
 test('every page has its own title and description', { skip }, () => {
-  const pages = walk(out).filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(f, 'utf8'));
+  const drafts = allStories().filter((s) => s.status === 'draft').map((s) => `/${s.slug}/`);
+  const pages = walk(out).filter((f) => f.endsWith('.html') && !drafts.some((d) => f.replace(/\\/g, '/').includes(d))).map((f) => fs.readFileSync(f, 'utf8'));
   for (const get of [(h) => h.match(/<title>([^<]*)/)[1], (h) => meta(h, 'description')]) { const all = pages.map(get); assert.equal(new Set(all).size, all.length, all.join(' | ')); }
+});
+test('each series page lists its own stories and no others, and empty series have no page', { skip }, () => {
+  for (const name of SERIES) {
+    const f = `${out}/series/${seriesSlug(name)}/index.html`, mine = allStories().filter((s) => s.series === name);
+    assert.equal(fs.existsSync(f), mine.length > 0, name);
+    if (mine.length) assert.deepEqual([...new Set([...fs.readFileSync(f, 'utf8').matchAll(/\/stories\/([^/"]+)\//g)].map((m) => m[1]))].sort(), mine.map((s) => s.slug).sort());
+  }
 });

@@ -27,13 +27,15 @@ test('no private note appears in the repo or either build', { skip: hasSource() 
 });
 
 const stories = allStories();
+/** What an unpublished story would be recognised by: its ship, or its title. */
+const name = (s) => (s.ship ? s.ship.split(',')[0] : s.title).replace(/[.*+?^${}()|[\]\\]/g, '.');
 test('held, draft and unpublished stories are missing from the public build', { skip: fs.existsSync('dist') ? false : 'run npm run build first' }, () => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
   const files = walk('dist').map((f) => f.replace(/\\/g, '/'));
   for (const s of stories) {
     if (s.folder === 'upcoming' || s.status !== 'ready') {
       assert.deepEqual(files.filter((f) => f.includes(s.slug)), [], `${s.slug} has files in the build`);
-      for (const f of files.filter(isText)) assert.ok(!fs.readFileSync(f, 'utf8').match(new RegExp(`${s.slug}|${s.ship.split(',')[0]}`, 'i')), `${f} mentions ${s.ship}`);
+      for (const f of files.filter(isText)) assert.ok(!fs.readFileSync(f, 'utf8').match(new RegExp([s.slug, name(s)].filter((w) => w !== 'TODO').join('|'), 'i')), `${f} mentions ${s.slug}`);
     } else if (String(s.publish).slice(0, 10) > today) {
       assert.ok(!files.some((f) => f.includes(`stories/${s.slug}`)), `${s.slug} is live before its date`);
       for (const f of files.filter((f) => /(sitemap|rss).*\.xml$/.test(f))) assert.ok(!fs.readFileSync(f, 'utf8').includes(s.slug), `${f} lists ${s.slug} early`);
@@ -46,5 +48,5 @@ test('unpublished stories are not in the public repo, now or in its history, not
   assert.equal(git('log', '--all', '--oneline', '--', 'src/content/upcoming').trim(), '');
   const published = stories.filter((s) => s.folder === 'stories').map((s) => s.file.replace(/\\/g, '/'));
   for (const s of stories.filter((s) => s.folder === 'upcoming')) for (const f of tracked.filter(isText).filter((f) => fs.existsSync(f) && !published.includes(f)))
-    for (const word of [s.slug, s.ship]) assert.ok(!fs.readFileSync(f, 'utf8').toLowerCase().includes(word.toLowerCase()), `${f} names ${s.slug}`);
+    for (const word of [s.slug, name(s)].filter((w) => w !== 'TODO')) assert.ok(!fs.readFileSync(f, 'utf8').toLowerCase().includes(word.toLowerCase()), `${f} names ${s.slug}`);
 });
