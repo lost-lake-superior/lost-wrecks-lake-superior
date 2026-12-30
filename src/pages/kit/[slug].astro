@@ -1,0 +1,91 @@
+---
+// For posting by hand. Not secret, just unlisted: nothing private belongs here.
+import Base from '../../layouts/Base.astro';
+import { withKit, storyUrl, storyPath, label, isLive, year, type Story } from '../../lib/stories';
+import { smart, speakingSeconds } from '../../lib/text';
+import { imageNames } from '../../lib/images';
+import { urlIsPlaceholder } from '../../site.mjs';
+
+export async function getStaticPaths() { return (await withKit()).map((story) => ({ params: { slug: story.id }, props: { story } })); }
+const { story } = Astro.props as { story: Story };
+const s = story.data;
+const posts = [
+  ['facebook', 'Facebook post', s.facebook], ['instagram', 'Instagram caption', s.instagram], ['tiktok', 'TikTok caption', s.tiktok],
+].map(([id, name, text]) => ({ id, name, text: text.replaceAll('[LINK]', storyUrl(story, id)) }));
+
+const at = (t: string) => { const [m, sec] = t.split(':').map(Number); return m * 60 + sec; };
+const shots = s.reel.shots.map((x, i, all) => {
+  const slot = (all[i + 1] ? at(all[i + 1].time) : s.reel.seconds) - at(x.time);
+  const need = speakingSeconds(x.say);
+  return { ...x, slot, need, tight: need > slot + 0.5 };
+});
+const total = Math.round(shots.reduce((a, x) => a + x.need, 0));
+const size = (n: string) => (n === 'preview' ? [1200, 630] : n === 'reel-cover' ? [1080, 1920] : [1080, 1350]);
+const slides = s.carousel.length + 2;
+const caption = (n: string) => n === 'preview' ? 'Link preview' : n === 'reel-cover' ? 'Reel cover' : `Carousel ${n.split('-')[1]} of ${slides}`;
+const altFor = (n: string) => {
+  const i = Number(n.split('-')[1]);
+  if (n === 'preview' || n === 'reel-cover' || i === 1) return smart(`${s.title}. ${s.ship}, ${year(story)}.`);
+  return i === slides ? 'Read the full story, with the link.' : smart(s.carousel[i - 2]);
+};
+const flag = label(story);
+---
+<Base title={smart(`Posting kit: ${s.ship}, ${year(story)}`)} description={smart(`Captions, shot list and images for ${s.ship}.`)} noindex>
+  {flag && <p class="flag">{flag}</p>}
+  <h1>{smart(s.title)}</h1>
+  <p class="soft">Posting kit for {smart(s.ship)}, {year(story)}. {(isLive(story) || flag) && <a href={storyPath(story)}>Story page</a>}</p>
+  {urlIsPlaceholder && <p class="flag">Don't post yet: the web address isn't set, so these links won't work.</p>}
+
+  {posts.map((p) => (
+    <section>
+      <div class="bar"><h2 id={`${p.id}-h`}>{p.name}</h2><button type="button" data-copy={p.id} aria-describedby={`${p.id}-h`}>Copy</button></div>
+      <p class="post" id={p.id} tabindex="0" aria-labelledby={`${p.id}-h`} role="group">{p.text}</p>
+    </section>
+  ))}
+  <p id="said" role="status" class="said"></p>
+
+  <section>
+    <h2>Shot list</h2>
+    <p>About {total} seconds of talking in a {s.reel.seconds}-second reel, at an easy {150} words a minute.</p>
+    {s.reel.note && <p class="flag">{smart(s.reel.note)}</p>}
+    <ol class="shots">{shots.map((x) => (
+      <li><p class="t"><b>{x.time}</b> <span class="soft">{x.slot} seconds, {smart(x.shot)}</span></p>
+        <p class="say">{smart(x.say)}</p>
+        <p class="scr"><span class="soft">On screen:</span> {smart(x.screen)}</p>
+        {x.tight && <p class="tight">Runs about {Math.ceil(x.need)} seconds at that pace. Speak a little faster, or let it run over.</p>}
+      </li>))}</ol>
+  </section>
+
+  <section>
+    <h2>Images</h2>
+    <ul class="imgs">{imageNames(story).map((n) => { const [w, h] = size(n); const src = `/social/${story.id}/${n}.png`; return (
+      <li><img src={src} width={w} height={h} alt={altFor(n)} loading="lazy" decoding="async" /><a href={src} download={`${story.id}-${n}.png`}>Download {caption(n).toLowerCase()}<span class="soft dim">{w} × {h}</span></a></li>); })}</ul>
+  </section>
+</Base>
+<script>
+  const said = document.getElementById('said')!;
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const box = document.getElementById(b.dataset.copy!)!;
+    let ok = true;
+    try { await navigator.clipboard.writeText(box.textContent!); }
+    catch {
+      // Older browsers, or no permission: select the text so it can be copied by hand.
+      getSelection()!.selectAllChildren(box); ok = document.execCommand('copy');
+    }
+    b.textContent = ok ? 'Copied' : 'Selected';
+    said.textContent = ok ? 'Copied. Paste it into the app.' : 'The text is selected. Copy it from here.';
+    setTimeout(() => (b.textContent = 'Copy'), 2500);
+  }));
+</script>
+<style>
+  h1 { font-size: 2.6rem; margin-bottom: 10px; } section { margin-top: 44px; } h2 { font-size: 1.8rem; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  button { font: 600 1.125rem/1 Body, Georgia, serif; color: var(--page); background: var(--ink); border: 0; border-radius: 6px; min-width: 116px; min-height: 48px; padding: 0 18px; cursor: pointer; }
+  .post { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--shoal); padding: 16px; margin: 0; font-size: 1.0625rem; line-height: 1.5; border-radius: 6px; }
+  .said { position: fixed; inset: auto 0 0; margin: 0; text-align: center; background: var(--ink); color: var(--page); } .said:not(:empty) { padding: 12px; }
+  .shots { list-style: none; padding: 0; margin: 24px 0 0; } .shots li { border-top: 1px solid var(--line); padding: 18px 0; } .shots p { margin: 0 0 8px; }
+  .t b { font: 700 1.7rem/1 Head, Georgia, serif; margin-right: 8px; } .t span { font-size: 1.0625rem; } .say { font-size: 1.5rem; line-height: 1.4; } .scr { font-size: 1.125rem; } .tight { color: var(--warn); font-size: 1.0625rem; }
+  .imgs { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; align-items: end; }
+  .dim { display: block; }
+  .imgs img { display: block; width: 100%; height: auto; border: 1px solid var(--line); } .imgs a { display: block; padding: 10px 0; font-size: 1rem; line-height: 1.35; }
+</style>
