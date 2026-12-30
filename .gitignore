@@ -1,0 +1,14 @@
+# Private: the source file holds private notes. Never commit it.
+wreck-stories.md
+website-prompt.md
+
+node_modules/
+dist/
+dist-*/
+.astro/
+.wrangler/
+.lighthouseci/
+reports/
+.env*
+.DS_Store
+Thumbs.db
