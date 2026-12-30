@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import ShoreCrop from '../../components/ShoreCrop.astro';
 import { readable, storyPath, storyUrl, longDate, label, year, type Story } from '../../lib/stories';
+import { onChart } from '../../lib/chart';
 import { smart, linksToHtml } from '../../lib/text';
 import { site } from '../../site.mjs';
 
@@ -36,7 +37,7 @@ const jsonLd = {
 const motel = `${site.motel.url}?utm_source=north-of-pancake&utm_medium=story&utm_campaign=${story.id}`;
 ---
 <Base title={smart(`${s.ship}, ${year(story)}: ${s.title}`)} description={smart(s.summary)} image={image} imageAlt={smart(`${s.title}. ${s.ship}, ${longDate(s.date)}.`)} type="article" published={jsonLd.datePublished} jsonLd={jsonLd}>
-  {s.map.lat !== null && <ShoreCrop slot="wide" story={story} />}
+  {s.map.lat !== null && s.map.lon !== null && onChart(s.map.lat, s.map.lon) && <ShoreCrop slot="wide" story={story} />}
   <article>
     {flag && <p class="flag">{flag}</p>}
     <h1>{claim}{correction && <span>{correction}</span>}</h1>

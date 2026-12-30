@@ -1,10 +1,9 @@
 ---
 // For posting by hand. Not secret, just unlisted: nothing private belongs here.
 import Base from '../../layouts/Base.astro';
-import { withKit, storyUrl, storyPath, label, isLive, year, type Story } from '../../lib/stories';
+import { withKit, storyUrl, storyPath, href, label, isLive, year, type Story } from '../../lib/stories';
 import { smart, speakingSeconds } from '../../lib/text';
 import { imageNames } from '../../lib/images';
-import { urlIsPlaceholder } from '../../site.mjs';
 
 export async function getStaticPaths() { return (await withKit()).map((story) => ({ params: { slug: story.id }, props: { story } })); }
 const { story } = Astro.props as { story: Story };
@@ -31,10 +30,9 @@ const altFor = (n: string) => {
 const flag = label(story);
 ---
 <Base title={smart(`Posting kit: ${s.ship}, ${year(story)}`)} description={smart(`Captions, shot list and images for ${s.ship}.`)} noindex>
-  {flag && <p class="flag">{flag}</p>}
+  {flag && <p class="flag">{flag}. Post after the story page is live.</p>}
   <h1>{smart(s.title)}</h1>
-  <p class="soft">Posting kit for {smart(s.ship)}, {year(story)}. {(isLive(story) || flag) && <a href={storyPath(story)}>Story page</a>}</p>
-  {urlIsPlaceholder && <p class="flag">Don't post yet: the web address isn't set, so these links won't work.</p>}
+  <p class="soft">Posting kit for {smart(s.ship)}, {year(story)}. <a href={storyPath(story)}>Story page</a></p>
 
   {posts.map((p) => (
     <section>
@@ -58,7 +56,7 @@ const flag = label(story);
 
   <section>
     <h2>Images</h2>
-    <ul class="imgs">{imageNames(story).map((n) => { const [w, h] = size(n); const src = `/social/${story.id}/${n}.png`; return (
+    <ul class="imgs">{imageNames(story).map((n) => { const [w, h] = size(n); const src = href(`/social/${story.id}/${n}.png`); return (
       <li><img src={src} width={w} height={h} alt={altFor(n)} loading="lazy" decoding="async" /><a href={src} download={`${story.id}-${n}.png`}>Download {caption(n).toLowerCase()}<span class="soft dim">{w} × {h}</span></a></li>); })}</ul>
   </section>
 </Base>

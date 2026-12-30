@@ -13,3 +13,6 @@ reports/
 .DS_Store
 Thumbs.db
 data-raw/
+
+# Stories that are not published yet. The repo is public, so they stay on this computer.
+src/content/upcoming/

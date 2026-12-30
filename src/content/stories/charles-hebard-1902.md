@@ -13,7 +13,7 @@ aboard: 14
 lost: 0
 summary: In 1902 the papers reported the Charles Hebard's whole crew drowned near Pancake Bay. All fourteen were alive.
 status: ready
-publish: "2027-01-04"
+publish: "2026-12-29"
 facebook: |-
   In December 1902 the Chicago Tribune reported the steamer Charles Hebard lost on Lake Superior with all fourteen aboard, including the cook, a woman named Jennie Barnes.
 

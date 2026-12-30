@@ -1,9 +1,10 @@
 ---
 import '../styles/base.css';
 import { site } from '../site.mjs';
-interface Props { title: string; description: string; image?: string; imageAlt?: string; type?: 'website' | 'article'; noindex?: boolean; jsonLd?: object; published?: string }
-const { title, description, image, imageAlt, type = 'website', noindex = false, jsonLd, published } = Astro.props;
-const canonical = site.url + Astro.url.pathname;
+import { href } from '../lib/stories';
+interface Props { title: string; description: string; image?: string; imageAlt?: string; type?: 'website' | 'article'; noindex?: boolean; jsonLd?: object; published?: string; home?: boolean }
+const { title, description, image = '/social/site.png', imageAlt = `${site.name}. ${site.tagline}`, home = false, type = 'website', noindex = false, jsonLd, published } = Astro.props;
+const canonical = Astro.site!.origin + Astro.url.pathname;
 ---
 <!doctype html>
 <html lang="en-CA">
@@ -13,9 +14,10 @@ const canonical = site.url + Astro.url.pathname;
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
-    <link rel="preload" href="/fonts/head-700.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/body.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href={href('/fonts/head-700.woff2')} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={href('/fonts/body.woff2')} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={href('/rss.xml')} />
     <meta name="theme-color" content="#fbfcfa" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f181e" media="(prefers-color-scheme: dark)" />
     <meta property="og:site_name" content={site.name} />
@@ -37,8 +39,9 @@ const canonical = site.url + Astro.url.pathname;
   </head>
   <body>
     <a class="skip" href="#main">Skip to the page</a>
-    <nav class="top" aria-label="Main"><a href="/">{site.name}</a><a href="/#stories">All stories</a></nav>
+    {!home && <nav class="top" aria-label="Main"><a href={href('/')}>{site.name}</a><a href={href('/#stories')}>All stories</a></nav>}
     <slot name="wide" />
     <main id="main"><slot /></main>
+    <footer><a href={href('/about/')}>About us</a> <a href={href('/rss.xml')}>RSS</a> <a href={`mailto:${site.email}`}>Send a correction</a></footer>
   </body>
 </html>

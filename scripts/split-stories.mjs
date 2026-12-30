@@ -1,4 +1,4 @@
-// Splits wreck-stories.md (private, never committed) into one file per story.
+// Splits wreck-stories.md (private, never committed) into one file per story, in src/content/upcoming/.
 //   node scripts/split-stories.mjs <slug> <publish date>
 // It leaves out "Private notes" and won't overwrite a story file that already exists.
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ const [slug, publish] = process.argv.slice(2);
 if (!slug || !/^\d{4}-\d\d-\d\d$/.test(publish ?? '')) { console.error('Usage: node scripts/split-stories.mjs <slug> <YYYY-MM-DD>'); process.exit(1); }
 const s = readSource().find((x) => x.meta.slug === slug);
 if (!s) { console.error(`No story called ${slug} in wreck-stories.md`); process.exit(1); }
-const out = `src/content/stories/${slug}.md`;
+const out = `src/content/upcoming/${slug}.md`;
 if (fs.existsSync(out)) { console.error(`${out} already exists. Edit it there.`); process.exit(1); }
 const { slug: _, ...meta } = s.meta;
 const front = { ...meta, publish, facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, reel: s.reel, howWeKnow: s.howWeKnow, carousel: [] };

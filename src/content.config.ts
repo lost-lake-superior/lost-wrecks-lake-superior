@@ -3,7 +3,11 @@ import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 const stories = defineCollection({
-  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/stories' }),
+  loader: glob({
+    // stories/ is published and public. upcoming/ is ignored by git and only shows in local previews.
+    pattern: ['stories/*.md', 'upcoming/*.md'], base: './src/content',
+    generateId: ({ entry }) => entry.replace(/^.*\//, '').replace(/\.md$/, ''),
+  }),
   schema: z.object({
     slug: z.string().optional(),
     title: z.string(),
@@ -16,6 +20,7 @@ const stories = defineCollection({
       lon: z.number().nullable(),
       precision: z.enum(['exact', 'approximate', 'area']),
       note: z.string().optional(),
+      source: z.string().optional(), // where the position came from, if it isn't in the story's own sources
     }),
     aboard: z.number().nullable(),
     lost: z.number().nullable(),
