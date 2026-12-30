@@ -6,10 +6,16 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "astro dev --host",
     "build": "astro build",
     "build:preview": "node scripts/build-preview.mjs",
-    "test": "node --test test/*.test.mjs"
+    "preview": "node scripts/serve.mjs dist-preview",
+    "test": "node --test test/*.test.mjs",
+    "new-story": "node scripts/story-tools.mjs new",
+    "ready": "node scripts/story-tools.mjs ready",
+    "publish-story": "node scripts/story-tools.mjs publish",
+    "links": "node scripts/check-links.mjs",
+    "screens": "node scripts/screens.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",

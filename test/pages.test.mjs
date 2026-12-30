@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import YAML from 'yaml';
-import { pngSize, visibleText, plain, walk } from './helpers.mjs';
+import { pngSize, visibleText, plain, walk, allStories } from './helpers.mjs';
+import { basePath, site } from '../src/site.mjs';
 
 const out = 'dist-preview';
 const skip = fs.existsSync(out) ? false : 'run npm run build:preview first';
-const stories = fs.readdirSync('src/content/stories').filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.replace(/\.md$/, ''), ...YAML.parse(fs.readFileSync(`src/content/stories/${f}`, 'utf8').split(/^---$/m)[1]) }));
+const stories = allStories().filter((s) => s.status !== 'draft');
 const meta = (html, name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`))?.[1];
 
 for (const s of stories) {
@@ -16,7 +16,7 @@ for (const s of stories) {
     for (const t of ['og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt', 'og:image:width', 'twitter:card', 'description', 'article:published_time']) assert.ok(meta(html, t), `missing ${t}`);
     assert.equal(meta(html, 'og:type'), 'article');
     assert.match(meta(html, 'og:image'), /^https:\/\//);
-    assert.ok(fs.existsSync(out + new URL(meta(html, 'og:image')).pathname), 'preview image exists');
+    assert.ok(fs.existsSync(out + new URL(meta(html, 'og:image')).pathname.slice(basePath.length)), 'preview image exists');
     assert.equal(html.match(/<link rel="canonical" href="([^"]+)"/)[1], meta(html, 'og:url'));
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     assert.equal(ld['@type'], 'Article'); assert.equal(ld.datePublished, String(s.publish).slice(0, 10)); assert.equal(ld.headline, s.title);
@@ -35,3 +35,15 @@ for (const s of stories) {
     for (let i = 1; i <= s.carousel.length + 2; i++) assert.deepEqual(at(`carousel-${i}`), [1080, 1350]);
   });
 }
+
+test('no page links to an address outside the site folder by mistake', { skip }, () => {
+  for (const f of walk(out).filter((f) => f.endsWith('.html'))) for (const [, u] of fs.readFileSync(f, 'utf8').matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+    assert.ok(u.startsWith(basePath + '/'), `${f}: ${u}`);
+    const at = out + u.slice(basePath.length).split(/[?#]/)[0];
+    assert.ok(fs.existsSync(at.endsWith('/') ? at + 'index.html' : at), `${f} links to ${u}, which doesn't exist`);
+  }
+});
+test('every page has its own title and description', { skip }, () => {
+  const pages = walk(out).filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(f, 'utf8'));
+  for (const get of [(h) => h.match(/<title>([^<]*)/)[1], (h) => meta(h, 'description')]) { const all = pages.map(get); assert.equal(new Set(all).size, all.length, all.join(' | ')); }
+});

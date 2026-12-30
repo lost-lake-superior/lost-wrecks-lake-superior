@@ -1,25 +1,33 @@
-// Screenshots at phone and desktop widths, light and dark, into reports/. Also checks for sideways scrolling.
-//   node scripts/screens.mjs [folder] [stories/some-slug/ ...]
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+// Screenshots at phone and desktop widths, light and dark, into reports/. Fails if a page scrolls sideways or the home map stops moving.
+//   node scripts/screens.mjs [dist-preview] [stories/some-slug/ ...]     (no first slash on pages; none means home)
+import fs from 'node:fs';
 import { chromium } from 'playwright-core';
+import { serve } from './serve.mjs';
 const [dir = 'dist-preview', ...args] = process.argv.slice(2);
-const paths = (args.length ? args : ['']).map((p) => '/' + p.replace(/^\/+/, '')); // give paths without the first slash
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.xml': 'application/xml' };
-const server = http.createServer((q, r) => { let f = path.join(dir, decodeURI(q.url.split('?')[0])); if (f.endsWith(path.sep)) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': types[path.extname(f)] ?? 'application/octet-stream' }); r.end(b); }); });
-await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const base = `http://127.0.0.1:${server.address().port}`;
+const pages = args.length ? args : [''];
+fs.mkdirSync('reports', { recursive: true });
+const { base, close } = await serve(dir);
 const browser = await chromium.launch({ channel: 'chrome' });
 let bad = 0;
-const jobs = paths.flatMap((p) => [375, 1280].flatMap((w) => ['light', 'dark'].map((c) => [p, w, c])));
-await Promise.all(jobs.map(async ([p, width, colorScheme]) => {
+const jobs = pages.flatMap((p) => [375, 1280].flatMap((w) => ['light', 'dark'].map((c) => [p, w, c])));
+const shoot = async ([p, width, colorScheme]) => {
   const page = await browser.newPage({ viewport: { width, height: 812 }, colorScheme });
-  await page.goto(base + p, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/${p}`, { waitUntil: 'networkidle' });
+  const name = `${p.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'home'}-${width}-${colorScheme}`;
   const wide = await page.evaluate(() => { document.querySelectorAll('img').forEach((i) => (i.loading = 'eager')); return document.documentElement.scrollWidth; });
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
-  const name = `${p.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'home'}-${width}-${colorScheme}.png`;
-  await page.screenshot({ path: `reports/${name}`, fullPage: true });
   if (wide > width) bad++;
+  if (!p) {
+    // The shoreline moves, so take it in stages, then once more with motion turned off.
+    const { top, run } = await page.evaluate(() => { const v = document.querySelector('.voyage'); return { top: v.offsetTop, run: v.offsetHeight - document.querySelector('.view').offsetHeight }; });
+    const spots = new Set();
+    for (const [i, y] of [0, top + run * 0.25, top + run * 0.55, top + run * 0.8, top + run, top + run + 760].entries()) { await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(120); spots.add(await page.evaluate(() => getComputedStyle(document.querySelector('.map')).transform)); await page.screenshot({ path: `reports/${name}-${i + 1}.png` }); }
+    if (spots.size < 4) { bad++; console.log('THE MAP IS NOT MOVING', name); }
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme }); await page.evaluate(() => scrollTo(0, 0));
+  }
+  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
+  await page.screenshot({ path: `reports/${name}${p ? '' : '-still'}.png`, fullPage: true });
+  await page.close();
   console.log(wide > width ? 'SIDEWAYS SCROLL' : 'ok', name);
-}));
-await browser.close(); server.close(); process.exit(bad ? 1 : 0);
+};
+while (jobs.length) await Promise.all(jobs.splice(0, 6).map(shoot));
+await browser.close(); close(); process.exit(bad ? 1 : 0);

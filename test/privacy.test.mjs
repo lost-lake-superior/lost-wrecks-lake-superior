@@ -3,9 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import YAML from 'yaml';
 import { readSource, hasSource } from '../scripts/source.mjs';
-import { walk, plain } from './helpers.mjs';
+import { walk, plain, allStories } from './helpers.mjs';
 
 const isText = (f) => /\.(md|mjs|js|ts|astro|json|jsonc|html|xml|txt|css|yml|svg)$/.test(f);
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1e8 });
@@ -27,17 +26,25 @@ test('no private note appears in the repo or either build', { skip: hasSource() 
   }
 });
 
-const stories = fs.readdirSync('src/content/stories').filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.replace(/\.md$/, ''), ...YAML.parse(fs.readFileSync(`src/content/stories/${f}`, 'utf8').split(/^---$/m)[1]) }));
-test('held, draft and not-yet-due stories are missing from the public build', { skip: fs.existsSync('dist') ? false : 'run npm run build first' }, () => {
+const stories = allStories();
+test('held, draft and unpublished stories are missing from the public build', { skip: fs.existsSync('dist') ? false : 'run npm run build first' }, () => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
   const files = walk('dist').map((f) => f.replace(/\\/g, '/'));
   for (const s of stories) {
-    if (s.status !== 'ready') {
+    if (s.folder === 'upcoming' || s.status !== 'ready') {
       assert.deepEqual(files.filter((f) => f.includes(s.slug)), [], `${s.slug} has files in the build`);
-      for (const f of files.filter(isText)) assert.ok(!fs.readFileSync(f, 'utf8').includes(s.slug), `${f} links to ${s.slug}`);
+      for (const f of files.filter(isText)) assert.ok(!fs.readFileSync(f, 'utf8').match(new RegExp(`${s.slug}|${s.ship.split(',')[0]}`, 'i')), `${f} mentions ${s.ship}`);
     } else if (String(s.publish).slice(0, 10) > today) {
       assert.ok(!files.some((f) => f.includes(`stories/${s.slug}`)), `${s.slug} is live before its date`);
       for (const f of files.filter((f) => /(sitemap|rss).*\.xml$/.test(f))) assert.ok(!fs.readFileSync(f, 'utf8').includes(s.slug), `${f} lists ${s.slug} early`);
     }
   }
+});
+
+test('unpublished stories are not in the public repo, now or in its history, not even by name', () => {
+  assert.deepEqual(tracked.filter((f) => f.includes('content/upcoming')), []);
+  assert.equal(git('log', '--all', '--oneline', '--', 'src/content/upcoming').trim(), '');
+  const published = stories.filter((s) => s.folder === 'stories').map((s) => s.file.replace(/\\/g, '/'));
+  for (const s of stories.filter((s) => s.folder === 'upcoming')) for (const f of tracked.filter(isText).filter((f) => fs.existsSync(f) && !published.includes(f)))
+    for (const word of [s.slug, s.ship]) assert.ok(!fs.readFileSync(f, 'utf8').toLowerCase().includes(word.toLowerCase()), `${f} names ${s.slug}`);
 });
